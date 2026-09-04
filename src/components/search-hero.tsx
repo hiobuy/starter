@@ -17,7 +17,6 @@ import {
   writeStoredImageSearch,
 } from "@/lib/image-search-storage";
 import { compressImageFile } from "@/lib/compress-image";
-import { detectChannelFromUrl, imageSearchChannelForUrl } from "@/lib/channel-url";
 import type { ProductChannel } from "@/lib/types";
 
 const SUGGESTIONS = [
@@ -207,9 +206,8 @@ export function SearchHero({
         setError("Paste an image URL first.");
         return;
       }
-      const imgChannel = imageSearchChannelForUrl(query, channel);
       router.push(
-        `/search?channel=${imgChannel}&mode=image-url&q=${encodeURIComponent(query)}`,
+        `/search?channel=${channel}&mode=image-url&q=${encodeURIComponent(query)}`,
       );
       return;
     }
@@ -258,9 +256,8 @@ export function SearchHero({
       setError("Paste a product URL first.");
       return;
     }
-    const detected = detectChannelFromUrl(url) ?? channel;
     router.push(
-      `/product/${detected}/by-url?url=${encodeURIComponent(url)}`,
+      `/product/${channel}/by-url?url=${encodeURIComponent(url)}`,
     );
   }
 
