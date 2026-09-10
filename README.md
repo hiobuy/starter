@@ -4,7 +4,7 @@ A minimal open-source **Next.js** starter for building with the HIOBuy Product A
 
 Search products from **1688 and Taobao**, browse results, open product details, and learn how to integrate HIOBuy APIs into your own application.
 
-**[Live Demo](https://starter.demo.hiobuy.com) · [GitHub](https://github.com/hiobuy/starter) · [API Documentation](https://developers.hiobuy.com) · [Get API Key](https://developers.hiobuy.com)**
+**[HioBuy Starter Live Demo](https://starter.demo.hiobuy.com) · [HioBuy Starter on GitHub](https://github.com/hiobuy/starter) · [HioBuy Product API Documentation](https://hiobuy.com/en/api-docs/products) · [HioBuy Developer Platform](https://developers.hiobuy.com)**
 
 ## Features
 
@@ -204,7 +204,7 @@ If you already deployed while `.env.local` was present, **rotate that API key** 
 
 For complete API documentation, authentication, marketplace authorization, request parameters, and response schemas, visit:
 
-**[HIOBuy Developer Documentation](https://hiobuy.com/api-docs)**
+**[HioBuy API Documentation](https://hiobuy.com/en/api-docs)**
 
 ## License
 
