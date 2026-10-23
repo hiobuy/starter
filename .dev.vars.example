@@ -1,3 +1,5 @@
 # Used by `pnpm preview` / Wrangler. Selects which Next.js `.env*` files to load.
 # Put secrets in `.env.local` for both `pnpm dev` and local Workers preview.
 NEXTJS_ENV=development
+# Local preview only. Never disable protection on the public deployment.
+DEMO_PROTECTION_ENABLED=false

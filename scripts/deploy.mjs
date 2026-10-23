@@ -1,55 +1,56 @@
-/**
- * Deploy without baking `.env.local` secrets into the Worker bundle.
- *
- * OpenNext copies Next.js env files into `.open-next/cloudflare/next-env.mjs`
- * at build time. If `.env.local` is present, `HIOBUY_API_KEY` ends up inside
- * the Worker even when you never ran `wrangler secret put`.
- *
- * Production secrets must come from Cloudflare Secrets / Dashboard.
- */
+/** Build without embedding local credentials; production uses Worker runtime secrets. */
 import { spawnSync } from "node:child_process";
 import { existsSync, renameSync } from "node:fs";
 import { resolve } from "node:path";
 
-const root = process.cwd();
-const envLocal = resolve(root, ".env.local");
-const envBackup = resolve(root, ".env.local.deploy-bak");
-
-function run(command, args) {
-  const result = spawnSync(command, args, {
+const envFiles = [
+  ".env",
+  ".env.local",
+  ".env.production",
+  ".env.production.local",
+  ".dev.vars",
+];
+const moved = [];
+function run(args) {
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (
+      key.startsWith("HIOBUY_") ||
+      key.startsWith("TURNSTILE_") ||
+      key.startsWith("DEMO_")
+    )
+      delete env[key];
+  }
+  const result = spawnSync("pnpm", ["exec", "opennextjs-cloudflare", ...args], {
     stdio: "inherit",
     shell: process.platform === "win32",
-    env: process.env,
+    env,
   });
-  if (result.status !== 0) {
-    process.exit(result.status ?? 1);
-  }
+  if (result.error) throw result.error;
+  if (result.status !== 0)
+    throw new Error(
+      `OpenNext ${args[0]} failed with exit code ${result.status ?? 1}`,
+    );
 }
-
-let moved = false;
 try {
-  if (existsSync(envLocal)) {
-    renameSync(envLocal, envBackup);
-    moved = true;
-    console.log(
-      "Temporarily moved .env.local aside so secrets are not baked into the Worker.",
-    );
-    console.log(
-      "Set production secrets with: wrangler secret put HIOBUY_API_KEY",
-    );
+  for (const name of envFiles) {
+    const path = resolve(name),
+      backup = resolve(`${name}.deploy-bak`);
+    if (existsSync(backup))
+      throw new Error(`Restore or remove ${name}.deploy-bak before building.`);
+    if (existsSync(path)) {
+      renameSync(path, backup);
+      moved.push([path, backup]);
+    }
   }
-
-  run("pnpm", ["exec", "opennextjs-cloudflare", "build"]);
-  run("pnpm", [
-    "exec",
-    "opennextjs-cloudflare",
-    "deploy",
-    "--",
-    "--keep-vars",
-  ]);
+  console.log(
+    "Building without local environment files. Production credentials use Cloudflare Secrets.",
+  );
+  run(["build"]);
+  if (!process.argv.includes("--build-only"))
+    run(["deploy", "--", "--keep-vars"]);
 } finally {
-  if (moved && existsSync(envBackup)) {
-    renameSync(envBackup, envLocal);
-    console.log("Restored .env.local");
+  for (const [path, backup] of moved.reverse()) {
+    if (existsSync(backup)) renameSync(backup, path);
   }
 }

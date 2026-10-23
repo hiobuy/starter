@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/site-header";
+import { DemoProtectionProvider } from "@/components/demo-protection";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -28,6 +29,7 @@ export default function RootLayout({
         />
       </head>
       <body>
+        <DemoProtectionProvider>
         <div className="orbits" aria-hidden>
           <span className="orb orb-a" />
           <span className="orb orb-b" />
@@ -67,6 +69,7 @@ export default function RootLayout({
             </nav>
           </div>
         </footer>
+        </DemoProtectionProvider>
       </body>
     </html>
   );

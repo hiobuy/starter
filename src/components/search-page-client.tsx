@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ProductCard } from "@/components/product-card";
 import { SearchHero } from "@/components/search-hero";
 import { readStoredImageSearch } from "@/lib/image-search-storage";
+import { useDemoFetch } from "@/components/demo-protection";
 import type { ProductChannel, ProductListItem } from "@/lib/types";
 
 type SearchMode = "text" | "image" | "image-url";
 type PriceSort = "" | "price_asc" | "price_desc";
 
 const PAGE_SIZE = 20;
+const MAX_DEMO_PAGES = 5;
 
 const SORT_OPTIONS: Array<{ value: PriceSort; label: string }> = [
   { value: "", label: "Default" },
@@ -51,6 +53,8 @@ export function SearchPageClient({
   /** Bumps when a new image search is submitted (URL `t` param). */
   imageSearchKey?: string;
 }) {
+  const demoFetch = useDemoFetch();
+  const moreRequest = useRef<AbortController | null>(null);
   const [items, setItems] = useState<ProductListItem[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [page, setPage] = useState(1);
@@ -65,7 +69,7 @@ export function SearchPageClient({
   const [appliedPriceMax, setAppliedPriceMax] = useState("");
   const [sort, setSort] = useState<PriceSort>("");
 
-  async function requestPage(pageNum: number) {
+  async function requestPage(pageNum: number, signal?: AbortSignal) {
     const filters = filterBody(appliedPriceMin, appliedPriceMax, sort);
     const common = {
       channel,
@@ -81,7 +85,8 @@ export function SearchPageClient({
           "No uploaded image found. Go back and choose an image again.",
         );
       }
-      const res = await fetch("/api/products/search-by-image", {
+      const res = await demoFetch("/api/products/search-by-image", {
+        signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -105,7 +110,8 @@ export function SearchPageClient({
 
     if (mode === "image-url") {
       if (!keyword.trim()) return null;
-      const res = await fetch("/api/products/search-by-image", {
+      const res = await demoFetch("/api/products/search-by-image", {
+        signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -121,7 +127,8 @@ export function SearchPageClient({
     }
 
     if (!keyword.trim()) return null;
-    const res = await fetch("/api/products/search", {
+    const res = await demoFetch("/api/products/search", {
+      signal,
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -138,6 +145,7 @@ export function SearchPageClient({
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
 
     async function run() {
       setLoading(true);
@@ -147,9 +155,10 @@ export function SearchPageClient({
       setRequestId(null);
       setPage(1);
       setHasMore(false);
+      setLoadingMore(false);
 
       try {
-        const data = await requestPage(1);
+        const data = await requestPage(1, controller.signal);
         if (cancelled) return;
         if (!data) {
           setLoading(false);
@@ -176,10 +185,12 @@ export function SearchPageClient({
     void run();
     return () => {
       cancelled = true;
+      controller.abort();
+      moreRequest.current?.abort();
     };
     // requestPage reads current filter/sort/search inputs
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channel, keyword, mode, appliedPriceMin, appliedPriceMax, sort, imageSearchKey]);
+  }, [channel, keyword, mode, appliedPriceMin, appliedPriceMax, sort, imageSearchKey, demoFetch]);
 
   function applyPriceRange() {
     setAppliedPriceMin(priceMin.trim());
@@ -187,19 +198,21 @@ export function SearchPageClient({
   }
 
   async function loadMore() {
-    if (loading || loadingMore || !hasMore) return;
+    if (loading || loadingMore || !hasMore || page >= MAX_DEMO_PAGES) return;
     setLoadingMore(true);
     setError("");
     const nextPage = page + 1;
+    const controller = new AbortController();
+    moreRequest.current = controller;
     try {
-      const data = await requestPage(nextPage);
-      if (!data) return;
+      const data = await requestPage(nextPage, controller.signal);
+      if (!data || controller.signal.aborted) return;
       const nextItems = (data.items || []) as ProductListItem[];
       const nextTotal = typeof data.total === "number" ? data.total : total;
       setItems((prev) => {
         const merged = [...prev, ...nextItems];
         setHasMore(
-          nextItems.length >= PAGE_SIZE &&
+          nextPage < MAX_DEMO_PAGES && nextItems.length >= PAGE_SIZE &&
             (nextTotal == null || merged.length < nextTotal),
         );
         return merged;
@@ -208,9 +221,9 @@ export function SearchPageClient({
       setPage(nextPage);
       setRequestId(data.request_id || null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load more");
+      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Failed to load more");
     } finally {
-      setLoadingMore(false);
+      if (!controller.signal.aborted) setLoadingMore(false);
     }
   }
 

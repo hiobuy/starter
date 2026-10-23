@@ -17,4 +17,22 @@
   "observability": {
     "enabled": true,
   },
+  "vars": {
+    "DEMO_PROTECTION_ENABLED": "true",
+    "DEMO_PARSE_ENABLED": "false",
+    // Set TURNSTILE_SITE_KEY and DEMO_ALLOWED_HOSTS in your Worker's runtime
+    // variables. `pnpm deploy` preserves them with --keep-vars.
+  },
+  "ratelimits": [
+    {
+      "name": "DEMO_BURST_LIMITER",
+      "namespace_id": "24710301",
+      "simple": { "limit": 4, "period": 10 },
+    },
+    {
+      "name": "DEMO_MINUTE_LIMITER",
+      "namespace_id": "24710302",
+      "simple": { "limit": 15, "period": 60 },
+    },
+  ],
 }

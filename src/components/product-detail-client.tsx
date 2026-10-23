@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useDemoFetch } from "@/components/demo-protection";
 import {
   displayPrice,
   displayTitle,
@@ -18,6 +19,7 @@ export function ProductDetailClient({
   id?: string;
   url?: string;
 }) {
+  const demoFetch = useDemoFetch();
   const [product, setProduct] = useState<StandardProductDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -27,11 +29,13 @@ export function ProductDetailClient({
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     async function load() {
       setLoading(true);
       setError("");
       try {
-        const res = await fetch("/api/products/detail", {
+        const res = await demoFetch("/api/products/detail", {
+          signal: controller.signal,
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -61,8 +65,9 @@ export function ProductDetailClient({
     void load();
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [channel, id, url]);
+  }, [channel, id, url, demoFetch]);
 
   const images = useMemo(() => {
     const urls = [

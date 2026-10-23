@@ -1,7 +1,20 @@
 import { NextResponse } from "next/server";
 import { HiobuyApiError } from "@/lib/hiobuy";
+import { DemoRequestError } from "@/lib/demo-security";
 
 export function jsonError(err: unknown) {
+  if (err instanceof DemoRequestError) {
+    return NextResponse.json(
+      { error: { code: err.code, message: err.message } },
+      {
+        status: err.status,
+        headers: {
+          "Cache-Control": "no-store",
+          ...(err.retryAfter ? { "Retry-After": String(err.retryAfter) } : {}),
+        },
+      },
+    );
+  }
   if (err instanceof HiobuyApiError) {
     return NextResponse.json(
       {
@@ -11,7 +24,7 @@ export function jsonError(err: unknown) {
           request_id: err.requestId,
         },
       },
-      { status: err.status },
+      { status: err.status, headers: { "Cache-Control": "no-store" } },
     );
   }
 
@@ -20,9 +33,10 @@ export function jsonError(err: unknown) {
     {
       error: {
         code: "INTERNAL_ERROR",
-        message: err instanceof Error ? err.message : "Unexpected error",
+        message:
+          "The demo request could not be completed. Please try again later.",
       },
     },
-    { status: 500 },
+    { status: 500, headers: { "Cache-Control": "no-store" } },
   );
 }

@@ -12,7 +12,7 @@ Search products from **1688 and Taobao**, browse results, open product details, 
 | --------------------------------- | ----------------------------------- |
 | Keyword search & product listing  | `POST /v1/products/search`          |
 | Image search                      | `POST /v1/products/search-by-image` |
-| Parse Taobao / 1688 product links | `POST /v1/products/parse`           |
+| Open Taobao / 1688 product links  | `POST /v1/products/detail` (with `url`) |
 | Product details & variants        | `POST /v1/products/detail`          |
 
 The starter keeps your HIOBuy API key on the server using Next.js Route Handlers. The browser never receives your API key. The browser only calls this app’s `/api/products/*` routes, which proxy to the HIOBuy Product API.
@@ -23,7 +23,15 @@ The public live demo uses a HIOBuy demo application with server-side credentials
 
 API credentials are never exposed to the browser.
 
-The demo application is protected by HIOBuy Gateway rate limits and usage quotas. If the public demo reaches its usage limit, some API requests may temporarily return a rate-limit response.
+The public demo validates a fresh Cloudflare Turnstile token on **every enabled** product API request, including product details, image search, product-link lookup and pagination. The server checks the token's hostname and action; expired or reused tokens are rejected before contacting HIOBuy.
+
+The standalone `/api/products/parse` proxy is **disabled on public deployments**, even with a valid verification token. The website does not use it: pasted product links go through `/api/products/detail` with `url`, so normal link lookup still works. The parse integration example remains available in local development. Trusted operators can explicitly opt in using `DEMO_PARSE_ENABLED=true`, with the same token and rate checks.
+
+Managed verification runs in the background for normal visitors. A verification panel appears only when Cloudflare requires interaction; normal browsing does not show a verification dialog on every request.
+
+All enabled product routes share per-IP limits: **4 requests per 10 seconds** and **15 per minute**. IPv6 clients share a /64 counter. Limits use Cloudflare Workers rate limit bindings, whose counters are approximate and local to each Cloudflare location; they are an abuse throttle, not a strict global spending cap. HIOBuy Gateway quotas remain the final usage boundary.
+
+Search is limited to the first **5 pages**, at most **20 products per page**. Requests also require same-origin JSON and have bounded body sizes (16 KiB normally, 4 MiB for image search). Rejections return a readable error; rate limits include `Retry-After`.
 
 For development and integration testing, create your own HIOBuy Developer App and API key:
 
@@ -181,6 +189,7 @@ This project is a standard Next.js application and does not require Cloudflare f
 
 ```bash
 pnpm preview   # OpenNext build + local Workers runtime (uses .env.local)
+pnpm build:cloudflare # production build without local secrets; no deployment
 pnpm deploy    # production deploy (does NOT bake .env.local)
 ```
 
@@ -188,10 +197,11 @@ pnpm deploy    # production deploy (does NOT bake .env.local)
 
 OpenNext can embed Next.js `.env*` values into the Worker server bundle at **build** time. That is why a local `pnpm deploy` with `.env.local` present may appear to “work” even if you never ran `wrangler secret put`.
 
-`pnpm deploy` temporarily moves `.env.local` aside during the build so API keys are **not** shipped inside the Worker. Set runtime secrets on Cloudflare instead:
+`pnpm deploy` and `pnpm build:cloudflare` temporarily move local production `.env*` files and `.dev.vars` aside, strip HIOBuy/Turnstile/demo environment values from the build process, and restore files even when a build fails. Set runtime secrets on Cloudflare instead:
 
 ```bash
 wrangler secret put HIOBUY_API_KEY
+wrangler secret put TURNSTILE_SECRET_KEY
 # optional:
 wrangler secret put HIOBUY_DEFAULT_LANGUAGE
 ```
@@ -199,6 +209,24 @@ wrangler secret put HIOBUY_DEFAULT_LANGUAGE
 Do not put secrets in `wrangler.jsonc`, Git, or any `NEXT_PUBLIC_*` variable.
 
 If you already deployed while `.env.local` was present, **rotate that API key** in the Developer Portal and redeploy with Cloudflare Secrets.
+
+### Configure public demo protection
+
+1. Create a **Managed** [Cloudflare Turnstile widget](https://developers.cloudflare.com/turnstile/get-started/) for your exact production hostname. Use a dedicated widget; do not enable pre-clearance or allow arbitrary hostnames.
+2. Set `TURNSTILE_SECRET_KEY` using the runtime secret command above.
+3. In your Cloudflare Worker's **Settings → Variables and Secrets**, add the public runtime variables `TURNSTILE_SITE_KEY` (your widget's site key) and `DEMO_ALLOWED_HOSTS` (your own production hostnames, comma-separated). Keep `DEMO_PROTECTION_ENABLED="true"` and both `ratelimits` bindings in `wrangler.jsonc`, with namespace IDs unique to this demo within your account. The shared repository contains no official demo widget configuration; `pnpm deploy` uses `--keep-vars` to preserve the variables configured on your Worker.
+4. Deploy and verify keyword/image search, detail, product-link lookup, and pagination in a browser. A direct API call without a valid token must return 403. The standalone `/api/products/parse` endpoint must return `DEMO_ENDPOINT_DISABLED`; bursts on enabled product routes are throttled with 429.
+
+The browser obtains the public site key from `/api/demo/config`; no private key is sent to the browser or embedded in a `NEXT_PUBLIC_*` variable. There is no reusable verification session. Cloudflare validates each token once. Verification service failures or incomplete production configuration **fail closed** with 503.
+
+`pnpm dev` defaults to protection off. For local Workers preview, copy `.dev.vars.example` to `.dev.vars`; its explicit opt-out is local only. Production defaults to protection enabled. A private, trusted self-hosted installation can deliberately set `DEMO_PROTECTION_ENABLED=false`; protected public installations need the Cloudflare rate limit bindings (or an equivalent shared limiter added by the operator).
+
+Same-origin checks are an additional browser boundary; a crawler can forge these headers, so they do not replace token verification or rate limiting. This demo does not guarantee that all automated browsers are blocked. For sustained distributed abuse, add hostname-scoped WAF rules in Cloudflare and keep the HIOBuy demo App's usage quota conservative.
+
+```bash
+pnpm test                         # security and real route-handler regression tests
+pnpm exec tsc --noEmit --incremental false
+```
 
 ## Documentation
 

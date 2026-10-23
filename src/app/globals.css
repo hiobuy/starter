@@ -1269,3 +1269,23 @@ img {
     text-align: center;
   }
 }
+/* Managed checks stay invisible unless Cloudflare asks the visitor to interact. */
+.demo-verification {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1000;
+  width: min(372px, calc(100vw - 32px));
+  box-sizing: border-box;
+}
+.demo-verification.is-interactive {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  box-shadow: 0 24px 80px #0003;
+}
+.demo-verification h2 { margin: 0 0 12px; font-size: 20px; }
+.demo-verification p { margin: 0 0 16px; font-size: 14px; line-height: 1.5; }
+.demo-verification.is-interactive .demo-verification-widget { min-height: 72px; margin-bottom: 16px; }

@@ -58,6 +58,7 @@ async function hiobuyFetch<T>(
       ...body,
     }),
     cache: "no-store",
+    signal: AbortSignal.timeout(30_000),
   });
 
   const data = (await res.json().catch(() => ({}))) as {

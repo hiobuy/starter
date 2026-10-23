@@ -39,7 +39,7 @@ export default function HomePage() {
           />
           <Feature
             title="Product link"
-            endpoint="POST /v1/products/parse"
+            endpoint="POST /v1/products/detail"
             body="paste a 1688 / Taobao URL to open the listing."
           />
           <Feature
