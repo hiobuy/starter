@@ -43,11 +43,11 @@ The public demo is intended for evaluation only and should not be used as an API
 
 ### 1. Get a HIOBuy API key
 
-Create a developer account at [developers.hiobuy.com](https://developers.hiobuy.com), create an App, and obtain an API key.
+Complete account setup at [developers.hiobuy.com](https://developers.hiobuy.com). The Developer Center prepares your first App automatically. Open it and create an API key explicitly.
 
 Make sure your App has access to the marketplace channels you want to use, such as **1688** or **Taobao**. An API key alone is not enough — the App must also be authorized for those channels.
 
-For development, we recommend using a test or sandbox key where available.
+Keep your app API key on the server. Product queries use real marketplace data. Use local test fixtures for automated checks; fulfillment Test Mode is a separate warehouse setting. See [AGENTS.md](./AGENTS.md) for repo-specific development instructions.
 
 ### 2. Clone the starter
 
